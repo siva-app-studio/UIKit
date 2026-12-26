@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>UIKit · Agent Team</title>
+<style>
+  /* Theme variables. Each tab sets data-theme on <body>; everything below reads only these. */
+  :root, body[data-theme="ember"] {
+    --bg: #0d0f12; --hero: #2a1d10; --panel: #15181d; --panel2: #1b1f26; --inner: #0f1216; --tab: #111418;
+    --border: #23262c; --border2: #2a2d33; --accent: #ff9f2e; --accent-dim: #8a5a22; --on-accent: #1a1206;
+    --text: #f2ede6; --muted: #9a958d;
+    --ok: #3ddc84; --bad: #ff5a4f; --warn: #ffcc4d; --info: #5ab8ff; --plan: #8f86ff;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  /* Architecture: Midnight Black #0B0B0C, Blue #093E78, Lime Green */
+  body[data-theme="midnight"] {
+    --bg: #0B0B0C; --hero: #093E78; --panel: #0d141d; --panel2: #101c2b; --inner: #0a0f15; --tab: #0d1420;
+    --border: #15304f; --border2: #1b3c63; --accent: #C6F432; --accent-dim: #093E78; --on-accent: #0B0B0C;
+    --text: #eef3f8; --muted: #8fa3b8; --info: #6fb3ff; --plan: #9fb8ff;
+  }
+  /* RAG: Navy #14213D, Cream #F4EDED, Coral #FF6B5B */
+  body[data-theme="navy"] {
+    --bg: #0e1730; --hero: #FF6B5B; --panel: #14213D; --panel2: #1a2a4c; --inner: #101b33; --tab: #121d36;
+    --border: #26385f; --border2: #31466f; --accent: #FF6B5B; --accent-dim: #8f4a52; --on-accent: #14213D;
+    --text: #F4EDED; --muted: #b8b4bd; --info: #9cc2ff; --plan: #c9b8ff; --bad: #ff8a7a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--text); min-height: 100vh; font: 14px/1.45 -apple-system, system-ui, sans-serif;
+         background: radial-gradient(1200px 600px at 20% -10%, color-mix(in srgb, var(--hero) 35%, transparent) 0%, var(--bg) 60%) var(--bg);
+         transition: background-color .4s ease, color .4s ease; }
+  header { display: flex; align-items: center; gap: 16px; padding: 20px 28px 8px; flex-wrap: wrap; }
+  .live { font: 600 12px var(--mono); letter-spacing: .12em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(61,220,132,.7); animation: pulse 2s infinite; }
+  .dot.bad { background: var(--bad); animation: none; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(61,220,132,0); } 100% { box-shadow: 0 0 0 0 rgba(61,220,132,0); } }
+  h1 { margin: 0 auto 0 0; font: 800 30px/1.1 var(--mono); letter-spacing: .02em; text-transform: uppercase; }
+  h1 span { color: var(--accent); transition: color .4s ease; }
+  .meta { font: 12px var(--mono); color: var(--muted); }
+  button { font: 600 12px var(--mono); color: var(--accent); background: transparent; border: 1px solid var(--accent-dim);
+           padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+  .board { display: grid; gap: 18px; padding: 16px 28px 32px; grid-template-columns: repeat(12, 1fr); grid-auto-flow: dense; }
+  .panel { position: relative; background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1.5px solid var(--accent-dim);
+           border-radius: 14px; padding: 14px 16px 16px; animation: rise .6s ease both;
+           box-shadow: 0 0 0 1px #00000060, 0 10px 30px #0006, inset 0 0 24px color-mix(in srgb, var(--accent) 6%, transparent); }
+  .panel:hover { border-color: var(--accent);
+                 box-shadow: 0 0 0 1px #00000060, 0 10px 30px #0006, 0 0 22px color-mix(in srgb, var(--accent) 20%, transparent); }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-7 { grid-column: span 7; }
+  .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; } .span-3 { grid-column: span 3; } .span-6 { grid-column: span 6; }
+  @media (max-width: 1000px) { .board > * { grid-column: span 12 !important; } }
+
+  .ph { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .num { font: 700 12px var(--mono); color: var(--accent); }
+  .ph h2 { margin: 0; font: 800 17px var(--mono); text-transform: uppercase; letter-spacing: .03em; }
+  .badge { margin-left: auto; font: 700 10px var(--mono); letter-spacing: .1em; padding: 3px 8px; border-radius: 5px; border: 1px solid; white-space: nowrap; }
+  .b-live { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .b-plan { color: var(--plan); border-color: var(--plan); background: color-mix(in srgb, var(--plan) 9%, transparent); }
+  .b-human { color: var(--warn); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 9%, transparent); }
+  .sub { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+  .stat { background: var(--inner); border: 1px solid var(--border2); border-radius: 10px; padding: 10px; }
+  .stat b { display: block; font: 800 24px var(--mono); }
+  .stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+  ul.feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+  ul.feed li { display: flex; gap: 8px; align-items: center; background: var(--inner); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+  ul.feed li a { color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  ul.feed li a:hover { color: var(--accent); }
+  .pill { font: 700 10px var(--mono); padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+  .p-ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+  .p-bad { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+  .p-run { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+  .p-info { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info); }
+  .when { color: var(--muted); font: 11px var(--mono); white-space: nowrap; }
+  .empty { color: var(--muted); font-size: 12px; font-style: italic; }
+
+  .files { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .file { font: 12px var(--mono); background: var(--inner); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; padding: 7px 9px; color: var(--text); text-decoration: none; }
+  .file small { display: block; color: var(--muted); }
+  .file:hover { border-color: var(--accent); }
+
+  .agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .agent { background: var(--inner); border: 1px solid var(--border2); border-radius: 12px; padding: 12px; position: relative; overflow: hidden; }
+  .agent h3 { margin: 0 0 4px; font: 800 13px var(--mono); text-transform: uppercase; }
+  .agent p { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+  .agent .signal { font: 12px var(--mono); color: var(--text); }
+  .bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 35%; background: linear-gradient(90deg, transparent, var(--plan), transparent); animation: scan 2.4s linear infinite; }
+  @keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+  .flow { grid-column: span 12; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font: 700 12px var(--mono); color: var(--muted); }
+  .flow .step { border: 1px solid var(--accent-dim); padding: 6px 10px; border-radius: 6px; color: var(--text); background: var(--panel); }
+  .flow .arrow { width: 46px; height: 2px; background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 12px); background-size: 24px 2px; animation: flow 1s linear infinite; }
+  @keyframes flow { to { background-position: 24px 0; } }
+
+  nav.tabs { display: flex; gap: 8px; padding: 4px 28px 0; }
+  nav.tabs a { font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-decoration: none;
+               padding: 8px 14px; border: 1px solid var(--border2); border-bottom: none; border-radius: 8px 8px 0 0; background: var(--tab); }
+  nav.tabs a[aria-selected="true"] { color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
+  .tabline { height: 1px; background: var(--accent-dim); margin: 0 28px; }
+  [hidden] { display: none !important; }
+  .diagram { background: var(--inner); border: 1px solid var(--border); border-radius: 10px; padding: 16px; overflow-x: auto; text-align: center; min-height: 120px; }
+  .diagram svg { max-width: 100%; height: auto; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+  .legend div { background: var(--inner); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 10px; font-size: 12px; }
+  .legend b { display: block; font: 700 12px var(--mono); margin-bottom: 2px; }
+  .swatches { display: flex; gap: 6px; align-items: center; font: 11px var(--mono); color: var(--muted); }
+  .swatches i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #ffffff30; display: inline-block; }
+  .err { margin: 0 28px; padding: 10px 14px; border: 1px solid var(--bad); color: var(--bad); border-radius: 8px; display: none; font: 12px var(--mono); }
+  footer { padding: 0 28px 28px; color: var(--muted); font: 11px var(--mono); }
+</style>
+</head>
+<body>
+<header>
+  <div class="live"><div class="dot" id="dot"></div><span id="liveText">LIVE · CONNECTING</span></div>
+  <h1>UIKit <span>Agent Team</span></h1>
+  <div class="meta">repo <b id="repoName"></b> · updated <b id="updated">never</b></div>
+  <button id="refresh">Refresh now</button>
+</header>
+<nav class="tabs" role="tablist">
+  <a href="#agents" role="tab" id="tab-agents-btn" aria-controls="tab-agents">Agent team</a>
+  <a href="#architecture" role="tab" id="tab-arch-btn" aria-controls="tab-arch">Architecture</a>
+  <a href="#rag" role="tab" id="tab-rag-btn" aria-controls="tab-rag">RAG</a>
+</nav>
+<div class="tabline"></div>
+<div class="err" id="err"></div>
+
+<main class="board" id="tab-agents" role="tabpanel">
+  <div class="flow">
+    <div class="step">Signals</div><div class="arrow"></div>
+    <div class="step">Orchestrator</div><div class="arrow"></div>
+    <div class="step">Agents</div><div class="arrow"></div>
+    <div class="step">Pull request</div><div class="arrow"></div>
+    <div class="step">Owner merges</div><div class="arrow"></div>
+    <div class="step">Results feed the brain</div>
+  </div>
+
+  <section class="panel span-7" style="animation-delay:.05s">
+    <div class="ph"><span class="num">01</span><h2>Signals</h2><span class="badge b-live">LIVE</span></div>
+    <p class="sub">Where work comes from: issues, dependency updates, CI failures.</p>
+    <div class="stats">
+      <div class="stat"><b id="sIssues">–</b><span>Open issues</span></div>
+      <div class="stat"><b id="sDeps">–</b><span>Dependabot PRs</span></div>
+      <div class="stat"><b id="sCiFail">–</b><span>CI failures (last 10)</span></div>
+      <div class="stat"><b id="sKiro">–</b><span>Labeled kiro</span></div>
+    </div>
+    <h4 class="sub" style="margin:14px 0 8px">Open issues and pull requests</h4>
+    <ul class="feed" id="signalFeed"><li class="empty">Loading…</li></ul>
+  </section>
+
+  <section class="panel span-5" style="animation-delay:.1s">
+    <div class="ph"><span class="num">02</span><h2>Owner input</h2><span class="badge b-human">HUMAN-LED</span></div>
+    <p class="sub">What only you decide. Nothing reaches main without your merge.</p>
+    <div class="stats">
+      <div class="stat"><b id="oApprovals">–</b><span>PRs awaiting your merge</span></div>
+      <div class="stat"><b>1</b><span>Approval gate: merge</span></div>
+    </div>
+    <h4 class="sub" style="margin:14px 0 8px">Open questions from docs/plan.md</h4>
+    <ul class="feed">
+      <li><span class="pill p-info">Q1</span><a href="#" onclick="return false">Which ships first: native iPhone app or rebuilt Ionic app?</a></li>
+      <li><span class="pill p-info">Q2</span><a href="#" onclick="return false">Which repo holds the current Ionic app?</a></li>
+      <li><span class="pill p-run">SETUP</span><a href="https://app.kiro.dev" target="_blank" rel="noopener">Connect Kiro Web to GitHub to start the orchestrator</a></li>
+    </ul>
+  </section>
+
+  <section class="panel span-4" style="animation-delay:.15s">
+    <div class="ph"><span class="num">03</span><h2>Orchestrator</h2><span class="badge b-plan">PLANNED</span></div>
+    <p class="sub">Kiro Web picks up issues labeled <b>kiro</b>, plans, and opens a pull request.</p>
+    <ul class="feed">
+      <li><span class="pill p-info">COLLECTS</span><a href="#" onclick="return false">Issues, CI results, Dependabot</a></li>
+      <li><span class="pill p-info">BRIEFS</span><a href="#" onclick="return false">Routes each issue to one agent</a></li>
+      <li><span class="pill p-info">DRAFTS</span><a href="#" onclick="return false">OpenSpec proposal, then code</a></li>
+      <li><span class="pill p-run">ESCALATES</span><a href="#" onclick="return false">Decisions and merges go to you</a></li>
+    </ul>
+  </section>
+
+  <section class="panel span-8" style="animation-delay:.2s">
+    <div class="ph"><span class="num">04</span><h2>Knowledge layer</h2><span class="badge b-live">LIVE</span></div>
+    <p class="sub">The shared brain every agent reads: steering, specs and plans in the repo.</p>
+    <div class="files" id="kFiles"><span class="empty">Loading…</span></div>
+  </section>
+
+  <section class="panel span-12" style="animation-delay:.25s">
+    <div class="ph"><span class="num">05</span><h2>Departments</h2><span class="badge b-plan">PLANNED</span></div>
+    <p class="sub">Six specialist agents. Each line under an agent is live data for the work it would own.</p>
+    <div class="agents" id="agents"></div>
+  </section>
+
+  <section class="panel span-6" style="animation-delay:.3s">
+    <div class="ph"><span class="num">06</span><h2>Results · CI</h2><span class="badge b-live">LIVE</span></div>
+    <p class="sub">Last 10 runs of the CI workflow on main and pull requests.</p>
+    <ul class="feed" id="ciFeed"><li class="empty">Loading…</li></ul>
+  </section>
+
+  <section class="panel span-6" style="animation-delay:.35s">
+    <div class="ph"><span class="num">07</span><h2>Results · Shipped</h2><span class="badge b-live">LIVE</span></div>
+    <p class="sub">Latest commits on main. These feed the learning loop.</p>
+    <ul class="feed" id="commitFeed"><li class="empty">Loading…</li></ul>
+  </section>
+</main>
+
+<main class="board" id="tab-arch" role="tabpanel" hidden>
+  <div class="swatches span-12" style="grid-column: span 12">
+    Theme: <i style="background:#0B0B0C"></i>Midnight Black <i style="background:#093E78"></i>Blue <i style="background:#C6F432"></i>Lime Green
+  </div>
+  <section class="panel span-12">
+    <div class="ph"><span class="num">A1</span><h2>System architecture</h2><span class="badge b-live">CURRENT</span></div>
+    <p class="sub">How the parts connect at runtime. Tokens live in PostgreSQL and every client reads them through the API.</p>
+    <div class="diagram"><pre class="mermaid">
+flowchart LR
+    DB[(PostgreSQL 18<br/>themes, tokens,<br/>components)] <--> API[Fastify API<br/>apps/api<br/>reads public,<br/>writes need token]
+    Contract[api-contract<br/>zod schemas] -.shared types.-> API
+    Contract -.shared types.-> Web
+    API <-->|GET and PUT| Web[React admin<br/>apps/web<br/>edit tokens, preview]
+    API -->|GET theme| iOS[Swift package<br/>DesignSystem<br/>DS components]
+    iOS --> App[iOS showcase app]
+    API -.planned.-> Ionic[Ionic package<br/>design-system-ionic]
+    Ionic -.planned.-> IApp[Ionic app]
+    </pre></div>
+    <div class="legend">
+      <div><b>Solid lines</b>Built and tested today</div>
+      <div><b>Dotted lines</b>Shared types, or planned in docs/plan.md</div>
+      <div><b>Writes</b>POST, PUT and DELETE need Authorization: Bearer API_TOKEN</div>
+    </div>
+  </section>
+
+  <section class="panel span-12">
+    <div class="ph"><span class="num">A2</span><h2>Repo sync · GitHub to Bitbucket</h2><span class="badge b-plan">PLANNED</span></div>
+    <p class="sub">GitHub is the source of truth. A mirror job copies main to Bitbucket after every change, so both CI systems test the same code.</p>
+    <div class="diagram"><pre class="mermaid">
+flowchart LR
+    M[Your Mac<br/>git push] --> GH[GitHub<br/>main branch<br/>source of truth]
+    K[Kiro Web PR<br/>merged on GitHub] --> GH
+    D[Dependabot PR<br/>merged on GitHub] --> GH
+    GH --> J[Mirror job<br/>GitHub Actions]
+    J -->|access token,<br/>write to one repo| BB[Bitbucket<br/>copy of main]
+    GH --> GCI[GitHub CI<br/>.github/workflows/ci.yml]
+    BB --> BCI[Bitbucket Pipelines<br/>bitbucket-pipelines.yml]
+    BCI --> R[Self-hosted runner<br/>on your Mac<br/>iOS builds]
+    X[Edits made on Bitbucket<br/>break the sync] -. no direct commits .-x BB
+    </pre></div>
+    <div class="legend">
+      <div><b>One rule</b>Never commit on Bitbucket directly. It is a read-only copy.</div>
+      <div><b>Two CI files</b>Each platform ignores the other's file, so both live in the same repo.</div>
+      <div><b>Cost</b>Bitbucket Free includes 50 build minutes a month. iOS needs your Mac as a runner.</div>
+      <div><b>Setup needed</b>Free Bitbucket workspace, empty repo, and an access token saved as a GitHub secret.</div>
+    </div>
+  </section>
+</main>
+
+<main class="board" id="tab-rag" role="tabpanel" hidden>
+  <div class="swatches" style="grid-column: span 12">
+    Theme: <i style="background:#14213D"></i>Navy <i style="background:#F4EDED"></i>Cream <i style="background:#FF6B5B"></i>Coral
+  </div>
+  <section class="panel span-12">
+    <div class="ph"><span class="num">R1</span><h2>RAG pipeline · indexing</h2><span class="badge b-plan">PLANNED</span></div>
+    <p class="sub">Retrieval-augmented generation: project knowledge is split into chunks, embedded, and stored in PostgreSQL with pgvector, so agents can search it before they answer.</p>
+    <div class="diagram"><pre class="mermaid">
+flowchart LR
+    S[Sources<br/>.kiro/steering<br/>openspec/specs<br/>docs<br/>Swift and TypeScript code<br/>Ionic app audit, planned<br/>Designer notes, planned]
+    T[Trigger<br/>push to main] --> I
+    S --> I[Ingest job<br/>reads changed files]
+    I --> C[Chunk<br/>by heading or symbol]
+    C --> E[Embed<br/>embedding model]
+    E --> V[(PostgreSQL 18 + pgvector<br/>chunks table)]
+    V -.-> M[Metadata per chunk<br/>file path, commit, section]
+    </pre></div>
+  </section>
+
+  <section class="panel span-7">
+    <div class="ph"><span class="num">R2</span><h2>Query flow</h2><span class="badge b-plan">PLANNED</span></div>
+    <p class="sub">An agent asks a question, gets the closest chunks, and answers with file paths as citations.</p>
+    <div class="diagram"><pre class="mermaid">
+sequenceDiagram
+    participant A as Kiro agent
+    participant T as search_knowledge<br/>MCP tool
+    participant E as Embedding model
+    participant DB as Postgres + pgvector
+    A->>T: How does the Toggle animate?
+    T->>E: Embed the question
+    E-->>T: Query vector
+    T->>DB: Top 5 by similarity,<br/>filter by source
+    DB-->>T: Chunks with file paths
+    T-->>A: Context and citations
+    A->>A: Answer, citing<br/>DSToggle.swift and the spec
+    </pre></div>
+  </section>
+
+  <section class="panel span-5">
+    <div class="ph"><span class="num">R3</span><h2>Sources today</h2><span class="badge b-live">LIVE</span></div>
+    <p class="sub">What an index would contain, counted from the repo on main. Nothing is indexed yet.</p>
+    <div class="stats">
+      <div class="stat"><b id="rDocs">–</b><span>Markdown files</span></div>
+      <div class="stat"><b id="rSwift">–</b><span>Swift files</span></div>
+      <div class="stat"><b id="rTs">–</b><span>TypeScript files</span></div>
+      <div class="stat"><b id="rSql">–</b><span>SQL migrations</span></div>
+      <div class="stat"><b>0</b><span>Chunks indexed</span></div>
+    </div>
+    <h4 class="sub" style="margin:14px 0 8px">Markdown sources</h4>
+    <ul class="feed" id="ragFeed"><li class="empty">Loading…</li></ul>
+  </section>
+
+  <section class="panel span-12">
+    <div class="ph"><span class="num">R4</span><h2>Decisions</h2><span class="badge b-human">OWNER DECIDES</span></div>
+    <p class="sub">RAG pays off when project knowledge grows past what an agent can read in one session.</p>
+    <div class="legend">
+      <div><b>Not needed yet</b>Kiro already reads the steering files every session, and this repo is small enough to search directly.</div>
+      <div><b>Worth it when</b>The Ionic app audit, design guidelines, and office docs are added. That is more text than fits in one session.</div>
+      <div><b>Store</b>PostgreSQL 18 is already installed. The pgvector extension adds vector search to it, so no new database is needed.</div>
+      <div><b>Open choice</b>Embedding model: a hosted API costs per call; a local model is free but slower.</div>
+      <div><b>Freshness</b>Re-index only the files changed in each push to main, keyed by commit.</div>
+      <div><b>Safety</b>Index repo content only. Never index .env files or secrets.</div>
+    </div>
+  </section>
+</main>
+
+<footer>Data: GitHub public API, no login. Refreshes every 5 minutes to stay under the 60 requests/hour anonymous limit. LIVE = real repo data. PLANNED = part of docs/plan.md, not running yet.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js"
+        integrity="sha384-EOXBFmc3gx5mb+vn0vPvvGqACToJD24hhacX5Yx+8NUUQrHIle/Qi5Bg9o3zKwW2" crossorigin="anonymous"></script>
+<script>
+// Stop Mermaid's automatic render on page load: the Architecture tab is hidden then,
+// and diagrams measured while hidden collapse to 16px. They render when the tab opens.
+if (window.mermaid) mermaid.initialize({ startOnLoad: false });
+
+const REPO = "siva-app-studio/UIKit";
+const API = `https://api.github.com/repos/${REPO}`;
+const REFRESH_MS = 5 * 60 * 1000;
+document.getElementById("repoName").textContent = REPO;
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+function ago(iso) {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 60) return "now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  return Math.floor(s / 86400) + "d ago";
+}
+
+function feedItem(pillText, pillClass, text, href, when) {
+  // textContent only: titles come from GitHub and are untrusted.
+  return el("li", {},
+    el("span", { className: "pill " + pillClass, textContent: pillText }),
+    el("a", { href, target: "_blank", rel: "noopener", textContent: text }),
+    el("span", { className: "when", textContent: when ? ago(when) : "" }));
+}
+
+function fill(id, items, emptyText) {
+  const node = $(id);
+  node.replaceChildren(...(items.length ? items : [el("li", { className: "empty", textContent: emptyText })]));
+}
+
+async function get(path) {
+  const res = await fetch(API + path, { headers: { Accept: "application/vnd.github+json" } });
+  if (!res.ok) {
+    const reset = res.headers.get("x-ratelimit-reset");
+    const msg = res.status === 403 && reset
+      ? `GitHub rate limit reached. Resets at ${new Date(reset * 1000).toLocaleTimeString()}.`
+      : `GitHub API ${res.status} for ${path}`;
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+const AGENTS = [
+  { name: "Spec agent", role: "Writes OpenSpec proposals from issues", key: "spec" },
+  { name: "iOS agent", role: "Builds SwiftUI components and screens", key: "ios" },
+  { name: "Ionic agent", role: "Ports components and animations to Ionic", key: "ionic" },
+  { name: "Design QA agent", role: "Screenshots, videos, parity matrix", key: "qa" },
+  { name: "Maintenance agent", role: "Dependency updates and CI fixes", key: "maint" },
+  { name: "Docs agent", role: "Diagrams, plan and weekly status", key: "docs" },
+];
+
+function renderAgents(signals) {
+  $("agents").replaceChildren(...AGENTS.map((a) =>
+    el("div", { className: "agent" },
+      el("h3", { textContent: a.name }),
+      el("p", { textContent: a.role }),
+      el("div", { className: "signal", textContent: signals[a.key] ?? "–" }),
+      el("div", { className: "bar" }, el("i")))));
+}
+
+let staticLoaded = false;
+async function loadStatic() {
+  // Repo structure changes rarely: fetch once per page load.
+  const [steering, specs, docs] = await Promise.all([
+    get("/contents/.kiro/steering"), get("/contents/openspec/specs"), get("/contents/docs"),
+  ]);
+  const files = [
+    ...steering.filter((f) => f.type === "file").map((f) => ({ path: ".kiro/steering/" + f.name, kind: "steering", url: f.html_url })),
+    ...specs.filter((f) => f.type === "dir").map((f) => ({ path: "openspec/specs/" + f.name, kind: "spec", url: f.html_url })),
+    ...docs.filter((f) => f.name.endsWith(".md")).map((f) => ({ path: "docs/" + f.name, kind: "doc", url: f.html_url })),
+  ];
+  $("kFiles").replaceChildren(...files.map((f) =>
+    el("a", { className: "file", href: f.url, target: "_blank", rel: "noopener" }, f.path, el("small", { textContent: f.kind }))));
+  staticLoaded = { specs: specs.filter((f) => f.type === "dir").length, docs: files.filter((f) => f.kind === "doc").length };
+  await loadRagSources();
+}
+
+// RAG tab: count what an index would contain. One request for the whole file tree.
+async function loadRagSources() {
+  try {
+    const tree = await get("/git/trees/main?recursive=1");
+    const paths = (tree.tree ?? []).filter((t) => t.type === "blob").map((t) => t.path)
+      .filter((p) => !p.startsWith("node_modules/") && !p.includes("/node_modules/"))
+      // .agents/skills duplicates .kiro/skills (openspec init writes both), so count the skills once.
+      .filter((p) => !p.startsWith(".agents/"));
+    const md = paths.filter((p) => p.endsWith(".md"));
+    $("rDocs").textContent = md.length;
+    $("rSwift").textContent = paths.filter((p) => p.endsWith(".swift")).length;
+    $("rTs").textContent = paths.filter((p) => /\.tsx?$/.test(p)).length;
+    $("rSql").textContent = paths.filter((p) => p.endsWith(".sql")).length;
+    fill("ragFeed", md.map((p) => el("li", {},
+      el("span", { className: "pill p-info", textContent: p.split("/")[0] || "root" }),
+      el("a", { href: `https://github.com/${REPO}/blob/main/${p}`, target: "_blank", rel: "noopener", textContent: p }))),
+      "No Markdown files found.");
+    if (tree.truncated) $("ragFeed").append(el("li", { className: "empty", textContent: "GitHub truncated the file list; counts are partial." }));
+  } catch (e) {
+    fill("ragFeed", [], "Could not load sources: " + e.message);
+  }
+}
+
+async function refresh() {
+  $("err").style.display = "none";
+  try {
+    if (!staticLoaded) await loadStatic();
+    const [issues, runs, commits] = await Promise.all([
+      get("/issues?state=open&per_page=50"),
+      get("/actions/workflows/ci.yml/runs?per_page=10"),
+      get("/commits?sha=main&per_page=8"),
+    ]);
+    const prs = issues.filter((i) => i.pull_request);
+    const realIssues = issues.filter((i) => !i.pull_request);
+    const deps = prs.filter((p) => p.user?.login === "dependabot[bot]");
+    const kiro = issues.filter((i) => i.labels?.some((l) => l.name === "kiro"));
+    const ci = runs.workflow_runs ?? [];
+    const failures = ci.filter((r) => r.conclusion === "failure");
+
+    $("sIssues").textContent = realIssues.length;
+    $("sDeps").textContent = deps.length;
+    $("sCiFail").textContent = failures.length;
+    $("sKiro").textContent = kiro.length;
+    $("oApprovals").textContent = prs.length;
+
+    fill("signalFeed", issues.slice(0, 12).map((i) =>
+      feedItem(i.pull_request ? (i.user?.login === "dependabot[bot]" ? "DEPENDABOT" : "PR") : "ISSUE",
+               i.pull_request ? "p-run" : "p-info", `#${i.number} ${i.title}`, i.html_url, i.updated_at)), "No open issues or pull requests.");
+
+    fill("ciFeed", ci.map((r) => {
+      const state = r.status !== "completed" ? ["RUNNING", "p-run"] : r.conclusion === "success" ? ["PASS", "p-ok"] : [String(r.conclusion).toUpperCase(), "p-bad"];
+      return feedItem(state[0], state[1], `${r.head_sha.slice(0, 7)} · ${r.display_title}`, r.html_url, r.created_at);
+    }), "No CI runs yet.");
+
+    fill("commitFeed", commits.map((c) =>
+      feedItem(c.sha.slice(0, 7), "p-ok", c.commit.message.split("\n")[0], c.html_url, c.commit.author.date)), "No commits.");
+
+    const latest = ci.find((r) => r.status === "completed");
+    renderAgents({
+      spec: `${staticLoaded.specs} specs in openspec/specs`,
+      ios: "static-native/ios/design-system · 6 components",
+      ionic: "Waiting for the Ionic app to be imported",
+      qa: latest ? `Last CI: ${latest.conclusion} (${ago(latest.created_at)})` : "No CI data",
+      maint: `${deps.length} Dependabot PRs open`,
+      docs: `${staticLoaded.docs} docs pages`,
+    });
+
+    $("dot").classList.remove("bad");
+    $("liveText").textContent = "LIVE · GITHUB DATA";
+    $("updated").textContent = new Date().toLocaleTimeString();
+  } catch (e) {
+    $("dot").classList.add("bad");
+    $("liveText").textContent = "LIVE · OFFLINE";
+    $("err").textContent = e.message;
+    $("err").style.display = "block";
+  }
+}
+
+// Tabs: the URL hash picks the tab, so a link can open any view directly.
+// Each tab has its own palette. The theme name maps to a CSS variable set on <body>.
+const TABS = {
+  "#agents": { id: "tab-agents", theme: "ember" },
+  "#architecture": { id: "tab-arch", theme: "midnight" },
+  "#rag": { id: "tab-rag", theme: "navy" },
+};
+const rendered = new Set();
+const cssVar = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+let renderQueue = Promise.resolve();
+
+function renderDiagrams(panelId) {
+  // Render only once the tab is visible: diagrams measured while hidden collapse.
+  // Renders are queued so Mermaid's global config is never shared between two tabs at once.
+  renderQueue = renderQueue.then(() => renderOne(panelId));
+  return renderQueue;
+}
+
+async function renderOne(panelId) {
+  if (rendered.has(panelId) || !window.mermaid || !document.querySelector(`#${panelId} .mermaid`)) return;
+  rendered.add(panelId);
+  // Diagram colors come from the active tab's theme.
+  mermaid.initialize({
+    startOnLoad: false, theme: "base", securityLevel: "strict",
+    themeVariables: {
+      darkMode: true, background: cssVar("--inner"), mainBkg: cssVar("--panel2"), primaryColor: cssVar("--panel2"),
+      primaryTextColor: cssVar("--text"), textColor: cssVar("--text"), primaryBorderColor: cssVar("--accent"),
+      lineColor: cssVar("--accent"), secondaryColor: cssVar("--panel"), tertiaryColor: cssVar("--inner"),
+      clusterBkg: cssVar("--panel"), clusterBorder: cssVar("--accent-dim"), edgeLabelBackground: cssVar("--panel"),
+      actorBkg: cssVar("--panel2"), actorBorder: cssVar("--accent"), actorTextColor: cssVar("--text"),
+      actorLineColor: cssVar("--muted"), signalColor: cssVar("--text"), signalTextColor: cssVar("--text"),
+      noteBkgColor: cssVar("--panel"), noteTextColor: cssVar("--text"),
+      fontFamily: "ui-monospace, Menlo, monospace",
+    },
+  });
+  try { await mermaid.run({ querySelector: `#${panelId} .mermaid` }); }
+  catch (e) { $("err").textContent = "Diagram error: " + e.message; $("err").style.display = "block"; }
+}
+
+function showTab() {
+  const active = TABS[location.hash] ?? TABS["#agents"];
+  document.body.dataset.theme = active.theme;
+  for (const { id } of Object.values(TABS)) {
+    $(id).hidden = id !== active.id;
+    $(id + "-btn").setAttribute("aria-selected", String(id === active.id));
+  }
+  renderDiagrams(active.id);
+}
+window.addEventListener("hashchange", showTab);
+showTab();
+
+renderAgents({});
+$("refresh").addEventListener("click", refresh);
+refresh();
+setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>
