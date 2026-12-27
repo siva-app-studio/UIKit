@@ -98,7 +98,6 @@ flowchart TB
         API[api<br/>tokens and themes]
         WEB[web<br/>token admin]
         ISH[ionic-showcase<br/>component gallery]
-        ICH[ionic-chat<br/>messaging UI]
         ION[ionic-app<br/>existing app, planned import]
     end
     subgraph packages
@@ -118,7 +117,7 @@ flowchart TB
     CON --> WEB
 ```
 
-Native iOS projects live under `static-native/ios`. Already built: `static-native/ios/design-system`, `static-native/ios/showcase`, `apps/api`, `apps/web`, `apps/ionic-showcase`, `apps/ionic-chat` and `packages/api-contract`. The rest are planned.
+Native iOS projects live under `static-native/ios`. Already built: `static-native/ios/design-system`, `static-native/ios/showcase`, `apps/api`, `apps/web`, `apps/ionic-showcase` and `packages/api-contract`. The rest are planned. The Ionic messaging UI that was built here now lives in its own repository, [ionic-chat](https://github.com/siva-app-studio/ionic-chat).
 
 ## Open questions
 
